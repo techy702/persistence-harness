@@ -1357,6 +1357,10 @@ class Harness(Turnover, Replies, CloudHold, Outages, Actions, Waiting, StateKeep
         background.sync_files(self, ctx)
         self._sync_copy()
         if ctx is None:
+            if self.store.get("stop_after_context"):
+                self.store.set("stop_after_context", None)
+                if self.s.stop_after_context and self.control.stop_request():
+                    self._stop_if_requested()
             pending = self.store.get("pending_sleep")
             if pending:
                 self._wait(pending["until"], since=pending.get("from"), kind="paused")

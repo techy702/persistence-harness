@@ -797,7 +797,8 @@ _SHOWN = [
             (
                 "world",
                 '"none": only the memory, pause, alarm and mail tools; "vm": the model\'s own '
-                "virtual machine too, with shell, web_search, read_page and desktop",
+                "virtual machine too, with shell, web_search, read_page and desktop; "
+                '"sandbox": on macOS, a confined computer of its own, with no virtual machine',
             ),
             ("vm_host", 'for world "vm": where the harness reaches the model\'s machine with ssh'),
             ("vm_port", "the ssh port"),

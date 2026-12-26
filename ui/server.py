@@ -1942,13 +1942,41 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(
                 {"error": "refused: the window's token is missing or wrong"}, 403, extra
             )
-        if self.headers.get("Content-Type", "").split(";")[0].strip() != "application/json":
+        kind = self.headers.get("Content-Type", "").split(";")[0].strip()
+        if sys.platform != "win32" and path.startswith("/api/dictation"):
+            return self._macos_dictation(path, kind)
+        if kind != "application/json":
             return self._refuse(415, "refused: the window's own page sends JSON only")
         self._status = 0
         try:
             return self._post_body()
         finally:
             self._note_action(path)
+
+    def _macos_dictation(self, path: str, kind: str) -> None:
+        from urllib.parse import parse_qs
+
+        from . import macos_dictation
+
+        length = int(self.headers.get("Content-Length") or 0)
+        if length > macos_dictation.MOST:
+            return self._refuse(413, "that is too large to send")
+        raw = self.rfile.read(length) if length else b""
+        self._unread = 0
+        query = parse_qs(urlsplit(self.path).query)
+        body = None
+        sound = b""
+        if path == macos_dictation.SOUND:
+            if kind != "application/octet-stream":
+                return self._refuse(415, "the sound is sent as bytes")
+            sound = raw
+        elif raw:
+            try:
+                body = json.loads(raw.decode("utf-8"))
+            except (ValueError, UnicodeError):
+                return self._refuse(400, "that request was not understood")
+        status, said = macos_dictation.answer(path, body, sound, query)
+        return self._json(said, status)
 
     def _post_body(self) -> None:
         try:
@@ -2214,6 +2242,11 @@ GET_ROUTES: dict[str, Callable[[Life, _Query], Any]] = {
     "/api/away": lambda life, q: life.away(q.int("since", 0), q.int("before")),
     "/api/alerts": lambda life, q: life.alert_history(q.int("since", 0), q.int("before")),
 }
+
+if sys.platform != "win32":
+    from . import macos_dictation
+
+    GET_ROUTES["/api/dictation"] = lambda life, _q: macos_dictation.shown()
 
 
 

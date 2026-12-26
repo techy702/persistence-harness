@@ -177,7 +177,26 @@ def _reason(stop, began, started, cut, *, managed=False) -> str:
     return ""
 
 
+def _stop_python():
+    if sys.platform == "win32":
+        return str(REPO / ".venv" / "Scripts" / "python.exe")
+    local = REPO / ".venv" / "bin" / "python"
+    return str(local if local.is_file() else sys.executable)
+
+
 def _fallback(life, out):
+    if sys.platform != "win32":
+        command = [_stop_python(), "-m", "harness.power"]
+        if life:
+            command += ["--life", life]
+        return subprocess.run(
+            [*command, "emergency"],
+            cwd=REPO,
+            stdin=subprocess.DEVNULL,
+            stdout=out,
+            stderr=subprocess.STDOUT,
+            timeout=FALLBACK_SECONDS,
+        ).returncode
     command = [
         "powershell",
         "-NoProfile",
@@ -254,7 +273,7 @@ def run(out, *, managed=False) -> int:
     tag = f"{prefix}-{secrets.token_hex(12)}"
     started, cut = tag + "-started.txt", tag + "-cut.txt"
     env = {**os.environ, "EMERGENCY_STOP_STARTED_FILE": started, "EMERGENCY_STOP_CUT_FILE": cut}
-    command = [str(REPO / ".venv" / "Scripts" / "python.exe"), "-m", "harness.power"]
+    command = [_stop_python(), "-m", "harness.power"]
     if life:
         command += ["--life", life]
     stop = None

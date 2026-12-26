@@ -244,7 +244,7 @@ class SavedCheckpoint:
             or self.made_ts <= 0
             or type(self.highest_item) is not int
             or self.highest_item < 0
-            or self.world not in ("none", "vm")
+            or self.world not in ("none", "vm", "sandbox")
             or self.inference_state not in ("candidate", "omitted")
         ):
             raise CheckpointUnavailable("Invalid checkpoint receipt.")
@@ -592,9 +592,9 @@ class OwnerCheckpoints:
         locks = ("harness.lock", "control/supervising.lock", "control/window.lock")
         if any(_held(self._life / "data" / name) for name in locks):
             raise CheckpointConflict("The run is active.")
-        if not self._route[-1] or self._world not in ("none", "vm"):
+        if not self._route[-1] or self._world not in ("none", "vm", "sandbox"):
             raise CheckpointUnavailable("No supported archive is available.")
-        if self._world == "none" and not self._world_id:
+        if self._world in ("none", "sandbox") and not self._world_id:
             raise CheckpointUnavailable("Run files are missing.")
         if self._world == "vm" and not callable(self._snapshot):
             raise CheckpointUnavailable("A verified stopped disk snapshot is required.")
@@ -1306,7 +1306,7 @@ class OwnerCheckpoints:
             ) from None
         if saved.name != name:
             raise CheckpointConflict("This checkpoint was renamed in another window.")
-        if saved.world != self._world or (snapshot is None) != (self._world == "none"):
+        if saved.world != self._world or (snapshot is None) != (self._world != "vm"):
             raise CheckpointIncompatible(
                 "This checkpoint does not fit this run. Nothing was changed."
             )

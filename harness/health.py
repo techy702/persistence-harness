@@ -78,6 +78,10 @@ class PcSampler:
     def process_memory(self, pid: int) -> Optional[dict]:
         if sys.platform == "win32":
             return _windows_process_memory(pid)
+        if sys.platform == "darwin":
+            from .unix_runtime import process_memory
+
+            return process_memory(pid)
         try:
             fields = dict(line.split(":", 1) for line in
                           Path(f"/proc/{pid}/status").read_text().splitlines() if ":" in line)
@@ -89,6 +93,10 @@ class PcSampler:
     def available_ram_mib(self) -> Optional[float]:
         if sys.platform == "win32":
             return _windows_available_ram()
+        if sys.platform == "darwin":
+            from .unix_runtime import available_ram_mib
+
+            return available_ram_mib()
         try:
             for line in Path("/proc/meminfo").read_text().splitlines():
                 if line.startswith("MemAvailable:"):
@@ -101,6 +109,10 @@ class PcSampler:
         """What is built into this PC. Where that is not told, what the system can use of it."""
         if sys.platform == "win32":
             return _windows_installed_ram()
+        if sys.platform == "darwin":
+            from .unix_runtime import installed_ram_mib
+
+            return installed_ram_mib()
         try:
             for line in Path("/proc/meminfo").read_text().splitlines():
                 if line.startswith("MemTotal:"):

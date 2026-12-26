@@ -17,6 +17,7 @@ the run's own settings and the list of processes show, and ends as NOT KNOWN."""
 
 import os
 import re
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -36,7 +37,16 @@ _PATH = re.compile(rf"[A-Za-z]:(?:\\{_PART})+")
 _MACHINE = re.compile(r"[ -~]*")
 _LOCAL = "%LOCALAPPDATA%\\"
 
-NOWHERE = Path("C:\\<not known>")
+NOWHERE = Path("C:\\<not known>") if sys.platform == "win32" else Path("/<not known>")
+
+
+def _full_path(value: str) -> bool:
+    """A Windows path on Windows. Elsewhere, one absolute POSIX path with no parent steps."""
+    if sys.platform == "win32":
+        return _PATH.fullmatch(value) is not None
+    if not value.startswith("/") or "\x00" in value or value == "/":
+        return False
+    return ".." not in Path(value).parts
 
 
 class PlaceError(Exception):
@@ -78,14 +88,19 @@ def _pointed(folder: Path) -> Path:
     if line.startswith(_LOCAL):
         whole = os.environ.get("LOCALAPPDATA", "") + line[len(_LOCAL) - 1 :]
     elif line.startswith(".\\"):
-        whole = str(folder) + line[1:]
-    if not line.isascii() or not _PATH.fullmatch(whole):
+        whole = str(folder) + line[1:] if sys.platform == "win32" else str(folder / line[2:])
+    elif sys.platform != "win32" and line.startswith("./"):
+        whole = str(folder / line[2:])
+    if sys.platform == "win32":
+        if not line.isascii() or not _PATH.fullmatch(whole):
+            raise PlaceError(f"{POINTER} does not name one file")
+    elif not _full_path(whole):
         raise PlaceError(f"{POINTER} does not name one file")
     return Path(whole)
 
 
 def _checked(name: str, value: str) -> str:
-    good = _PATH.fullmatch(value) is not None
+    good = _full_path(value)
     if name == "ssh port":
         good = bool(re.fullmatch("[1-9][0-9]{0,4}", value)) and int(value) <= LAST_PORT
     elif name == "machine name":

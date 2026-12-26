@@ -511,6 +511,9 @@ class Turnover:
         if stop:
             self._finish_stop(stop)
             raise HarnessStopped(stop)
+        if self.s.stop_after_context:
+            self.control.request_stop()
+            self.store.set("stop_after_context", True)
         return "closed"
 
     def _closure_stop(self, resets: int, rejected: bool, detail: str) -> str | None:
@@ -1592,6 +1595,9 @@ class Turnover:
                            "written", ctx))
         self._clear_context_state()
         self.store.set("guard_reset_streak", 0)
+        if self.s.stop_after_context:
+            self.control.request_stop()
+            self.store.set("stop_after_context", True)
 
     def _result_room(self, ctx: int) -> Optional[Room]:
         """The room for the results of the model's last reply before the room kept for the last

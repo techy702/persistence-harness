@@ -126,6 +126,8 @@ def render(
     d2 = second(s) and (pinned or Path(template_path) == TEMPLATE)
     conditions = {
         "vm": vm,
+        "sandbox": s.world == "sandbox",
+        "linux_vm": vm and s.world != "sandbox",
 
         "new_names": s.new_names,
         "long_pause": s.turnover_before_sleep_over_seconds is not None,

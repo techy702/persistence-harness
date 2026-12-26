@@ -175,7 +175,8 @@ class LlamaServer:
 
             from .model_state import state_dir
             cmd += ["--slot-save-path", str(state_dir(s))]
-        cmd += ["-ncmoe", str(s.moe_layers_in_ram)]
+        if sys.platform == "win32":
+            cmd += ["-ncmoe", str(s.moe_layers_in_ram)]
         return cmd + list(s.server_args)
 
     def lora(self) -> tuple[list[str], Optional[str]]:
@@ -633,7 +634,9 @@ class LlamaServer:
 def _listening_pid(port: int) -> Optional[int]:
     """The process listening on 127.0.0.1:port (Windows: read from netstat)."""
     if sys.platform != "win32":
-        return None
+        from .unix_runtime import listening_pid
+
+        return listening_pid(port)
     try:
         result = subprocess.run(
             ["netstat", "-ano", "-p", "TCP"],

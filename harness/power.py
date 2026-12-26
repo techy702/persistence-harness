@@ -158,7 +158,7 @@ LIFE_MARK_SECONDS = 3.0
 LIFE_MARK_GIVE_UP_SECONDS = 10.0
 PENDING_MARK = "life-mark-pending.json"
 MACHINE_STOP_SECONDS = 240
-PYTHON_PROGRAMS = ("python.exe", "pythonw.exe", "python", "python3")
+PYTHON_PROGRAMS = ("python.exe", "pythonw.exe", "python", "python3", "Python")
 TUNNEL_MARK = "127.0.0.1:3128:127.0.0.1:"
 
 
@@ -208,8 +208,12 @@ def _who(k32, handle) -> Optional[tuple[int, str]]:
 def identity(pid: int) -> Optional[tuple[int, str]]:
     """A running process's creation time (a number) and program file, or None
     (not running, not to be looked at, or not on Windows)."""
-    if sys.platform != "win32" or not pid:
+    if not pid:
         return None
+    if sys.platform != "win32":
+        from .unix_runtime import identity as unix_identity
+
+        return unix_identity(pid)
     k32 = _kernel32()
     handle = k32.OpenProcess(_QUERY_LIMITED, False, int(pid))
     if not handle:
@@ -248,8 +252,12 @@ def end_process(pid: int, created: Optional[int], programs: Sequence[object],
     both the check and the end, so an id taken over by another process in between
     can never be ended. Returns "ended", "gone" (not running), "not ours", or a
     plain line saying why it could not be ended."""
-    if sys.platform != "win32" or not created:
+    if not created:
         return "not ours"
+    if sys.platform != "win32":
+        from .unix_runtime import end_process as unix_end
+
+        return unix_end(pid, created, programs, wait)
     k32 = _kernel32()
     handle = k32.OpenProcess(_TERMINATE | _QUERY_LIMITED | _SYNCHRONIZE, False, int(pid))
     if not handle:
@@ -1887,7 +1895,9 @@ def tcp_listeners() -> dict[int, set[int]]:
 def tcp_sockets() -> list[tuple[str, int, int]]:
     """The same with the address each listens at: (address, port, process)."""
     if sys.platform != "win32":
-        raise OSError("the table of listening ports is read only on Windows")
+        from .unix_runtime import tcp_sockets as unix_sockets
+
+        return unix_sockets()
     import struct
     from ctypes import wintypes
     iphlp = ctypes.WinDLL("iphlpapi")
@@ -1923,7 +1933,9 @@ def processes_named(program: str, parents: bool = False) -> list:
     """The ids of the processes running a program of this file name (as Windows lists
     them); with `parents`, (id, parent's id) pairs. OSError when the list cannot be read."""
     if sys.platform != "win32":
-        raise OSError("processes are listed only on Windows")
+        from .unix_runtime import processes_named as unix_named
+
+        return unix_named(program, parents)
     from ctypes import wintypes
 
     class Entry(ctypes.Structure):
@@ -2046,7 +2058,10 @@ def _looked_at(pid: int) -> tuple[Optional[tuple[int, str]], bool]:
     if not pid:
         return None, True
     if sys.platform != "win32":
-        return None, False
+        who = identity(pid)
+        if who is not None:
+            return who, True
+        return None, _unix_ended(int(pid))
     from ctypes import wintypes
     k32 = _kernel32()
     handle = k32.OpenProcess(_QUERY_LIMITED, False, int(pid))
@@ -2061,6 +2076,28 @@ def _looked_at(pid: int) -> tuple[Optional[tuple[int, str]], bool]:
             code.value != _STILL_ACTIVE
     finally:
         k32.CloseHandle(handle)
+
+
+def _unix_ended(pid: int) -> bool:
+    """Whether process pid is known to have ended, off Windows. A process that has ended
+    but is not yet waited for by its parent (a zombie) counts as ended."""
+    if sys.platform == "darwin":
+        try:
+            libproc = ctypes.CDLL("/usr/lib/libproc.dylib", use_errno=True)
+            buf = ctypes.create_string_buffer(4096)
+            ctypes.set_errno(0)
+            if libproc.proc_pidpath(pid, buf, len(buf)) > 0:
+                return False
+            return ctypes.get_errno() == 3
+        except (OSError, AttributeError):
+            return False
+    try:
+        state = Path("/proc/" + str(pid) + "/stat").read_text().rsplit(")", 1)[1].split()[0]
+        return state == "Z"
+    except FileNotFoundError:
+        return True
+    except (OSError, IndexError):
+        return False
 
 
 def _named_once(program: str) -> Callable[[], Optional[set[int]]]:
@@ -3173,6 +3210,10 @@ def emergency_stop(s: Settings, vm: Optional[VmPaths] = None, *,
 
 
     step("3. the model's machine", lambda: _under_lock(s, vm, lambda: freeze_machine(vm)))
+    if s.world == "sandbox":
+        from .sandbox_world import stop_sandbox
+
+        step("3b. the sandbox", lambda: stop_sandbox(s.data_dir.parent))
 
 
 

@@ -34,7 +34,9 @@ _BOOTS = (
 def since_start() -> tuple[int, float] | None:
     """The number of this start of Windows, and the seconds since then, sleep included."""
     if sys.platform != "win32":
-        return None
+        from .unix_runtime import boot_stamp
+
+        return boot_stamp()
     import winreg
 
     try:

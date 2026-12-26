@@ -179,7 +179,7 @@ def eligible(life: Life) -> bool:
     """Only a live owner window, excluding folder and server stand-ins."""
     return (
         life.mode.live is True
-        and life.s.world in ("none", "vm")
+        and life.s.world in ("none", "vm", "sandbox")
         and not any(arg.split("=", 1)[0] == "--queue" for arg in life.s.server_args)
         and not direct(life.folder / "standin", optional=True)
     )

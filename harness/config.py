@@ -53,7 +53,7 @@ CPU_MOE_LAYERS_WITH_CACHE = 40
 
 
 
-WORLDS = ("none", "vm")
+WORLDS = ("none", "vm") if sys.platform == "win32" else ("none", "vm", "sandbox")
 
 CARRY = ("thinking", "none", "exchanges")
 
@@ -491,7 +491,9 @@ class Settings:
 
 
 
-    server_program: Path = place.HERE.engine or place.NOWHERE / "llama-server.exe"
+    server_program: Path = place.HERE.engine or (
+        place.NOWHERE / "llama-server.exe" if sys.platform == "win32" else Path("/opt/homebrew/bin/llama-server")
+    )
 
     strata_config: Path | None = None
 
@@ -512,8 +514,10 @@ class Settings:
     vision_file: Path | None = place.HERE.vision
 
 
-    server_args: list[str] = field(default_factory=lambda: list(MEASURED_SERVER_ARGS
-                                                                + MOE_CACHE_ARGS))
+    server_args: list[str] = field(default_factory=lambda: (
+        list(MEASURED_SERVER_ARGS + MOE_CACHE_ARGS) if sys.platform == "win32"
+        else ["-ngl", "99", *MEASURED_SERVER_ARGS]
+    ))
 
 
 
@@ -604,7 +608,7 @@ class Settings:
 
 
     vm_proxy: str = "http://127.0.0.1:3128"
-    ssh_program: Path = WINDOWS_SSH
+    ssh_program: Path = WINDOWS_SSH if sys.platform == "win32" else Path("/usr/bin/ssh")
 
     unreachable_alert_seconds: int = 3600
 
@@ -1095,6 +1099,8 @@ class Settings:
     health_every_seconds: int = 600
     restarts_per_hour: int = 6
 
+    stop_after_context: bool = False
+
     backup_every_hours: float = 24.0
 
     backup_dir: Optional[Path] = None
@@ -1242,7 +1248,10 @@ class Settings:
     def takes_files(self) -> bool:
         """Whether files that come with a message can be put on the model's machine: by the
         harness's own account there."""
-        return self.world == "vm" and bool(self.vm_harness_user) and self.door in ("app", "mailbox")
+        return (
+            (self.world == "vm" and bool(self.vm_harness_user) or self.world == "sandbox")
+            and self.door in ("app", "mailbox")
+        )
 
     @property
     def sends_files(self) -> bool:

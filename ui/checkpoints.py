@@ -209,7 +209,7 @@ class CheckpointView:
                 and snapshot.is_bound_to(folder) is True
             ):
                 raise CheckpointUnavailable("A matching machine registration is required.")
-        elif world != "none" or snapshot is not None:
+        elif world not in ("none", "sandbox") or snapshot is not None:
             raise CheckpointUnavailable("Unsupported checkpoint configuration.")
         self.folder = folder
         self.branch_directory = branch_directory

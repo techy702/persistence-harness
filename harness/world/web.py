@@ -421,7 +421,7 @@ class CurlFetcher:
 
     def _checked(self, command: str, token: str) -> str:
         """`command` as it is sent: through `through_tunnel` with the harness's own account."""
-        if self.proxy and getattr(self.shell, "own_user", None):
+        if self.proxy and getattr(self.shell, "own_user", None) and not getattr(self.shell, "local_proxy", False):
             return through_tunnel(command, self.proxy, token)
         return command
 

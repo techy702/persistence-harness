@@ -95,6 +95,99 @@ there is not downloaded again. Answers to other questions are in
   model reads, thinks and does goes to its provider, who keeps it by its own rules.
 - The program sends no usage statistics to its author. See [privacy](app/docs/PRIVACY.md).
 
+## macOS setup
+
+This copy can run on a Mac with Apple silicon. There is no virtual machine on the Mac.
+The model's commands run in a sandbox. The Windows installer and the Windows virtual
+machine are unchanged.
+
+What the Mac needs:
+
+- macOS on Apple silicon, with Homebrew.
+- Python 3.12 or newer.
+- A local model server that speaks the OpenAI API. The default is oMLX at
+  `http://127.0.0.1:8000/v1`. The harness calls that server itself.
+- For the sandbox user, an administrator once. After that, a run does not ask for a password.
+
+Install, from the folder of this copy. Start oMLX first, and leave it running.
+If oMLX asks for a key, set it in the environment. It is sealed for this account
+and is not written in plain text.
+
+```
+chmod +x macos/*.sh
+macos/setup-sandbox.sh
+export HARNESS_MODEL_API_KEY='the key oMLX asks for'
+PERSISTENCE_BACKEND=openai-local PERSISTENCE_BASE_URL=http://127.0.0.1:8000/v1 macos/install.sh
+```
+
+If `PERSISTENCE_MODEL` is not set, install reads `GET /v1/models`. One model is
+used as it is. Several models are listed, and install stops until one id is named:
+
+```
+PERSISTENCE_BACKEND=openai-local PERSISTENCE_BASE_URL=http://127.0.0.1:8000/v1 PERSISTENCE_MODEL='the id from /v1/models' macos/install.sh
+```
+
+`install.sh` writes `place.txt`, makes a Python environment, and makes a life in
+`~/Library/Application Support/Persistence Harness/life`. It does not download a model
+and does not need `llama-server` or a `.gguf` file in this mode.
+The harness calls `http://127.0.0.1:8000/v1`. The sandbox is refused that port on
+every address of this Mac, including the LAN, Thunderbolt and Tailscale.
+The context is `PERSISTENCE_CONTEXT` when that is set, otherwise
+`loaded_context_length` when the server reports it, otherwise 32768.
+
+A `.gguf` file with `llama-server` is still possible:
+
+```
+PERSISTENCE_BACKEND=llama PERSISTENCE_MODEL="/Volumes/LLM Models/your-model.gguf" macos/install.sh
+```
+
+Ollama can be used the same way as any other local OpenAI server:
+
+```
+PERSISTENCE_BACKEND=ollama PERSISTENCE_MODEL='the tag' macos/install.sh
+```
+
+Start, stop, and remove:
+
+```
+macos/start.sh
+macos/stop.sh
+macos/emergency-stop.sh
+macos/uninstall.sh
+```
+
+`start.sh` loads a launchd job. That job starts the life again after a crash.
+A stop by hand is not started again. The window listens on `127.0.0.1` only.
+The address, with the window's key, is printed in
+`~/Library/Application Support/Persistence Harness/logs/launchd.out`.
+
+The phone, or another computer, uses Tailscale, the same way as on Windows.
+Tailscale must already be installed and signed in. Then:
+
+```
+macos/remote-on.sh
+macos/remote-off.sh
+```
+
+`remote-on.sh` prints a one-time address. The window itself stays on `127.0.0.1`.
+
+Check the sandbox limits:
+
+```
+.venv/bin/python macos/selftest.py
+```
+
+The self-test asks the proxy to refuse `192.168.0.0/16`, `10.0.0.0/8`,
+`100.64.0.0/10`, `169.254.0.0/16` and loopback, and to allow a public address
+while the internet switch is on. It also reads every address of this Mac and
+asks the proxy to refuse port 8000 on each of them, so a model server that
+listens on the LAN, Thunderbolt or Tailscale stays out of the sandbox.
+On a Mac it also looks for `sandbox-exec`.
+Remove the sandbox user with `macos/teardown-sandbox.sh`.
+
+Dictation uses `whisper-cli` or `whisper` when one of them is installed.
+The Windows updater does not run on the Mac.
+
 ## Licence
 
 Apache License 2.0, free of charge. Copyright 2026 Brice Hoehn. Parts made by others

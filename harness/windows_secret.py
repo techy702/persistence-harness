@@ -35,9 +35,17 @@ def _call(name: str, data: bytes) -> bytes:
 
 
 def protect(data: bytes) -> bytes:
+    if sys.platform != "win32":
+        from harness.unix_runtime import protect as unix_protect
+
+        return unix_protect(data)
     return _call("CryptProtectData", data)
 
 
 def unprotect(data: bytes) -> bytes:
     """OSError for what another account, another PC or nobody protected."""
+    if sys.platform != "win32":
+        from harness.unix_runtime import unprotect as unix_unprotect
+
+        return unix_unprotect(data)
     return _call("CryptUnprotectData", data)

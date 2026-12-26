@@ -426,6 +426,10 @@ def for_life(s: Settings) -> Optional[World]:
     connects yet. No setting leads to a shell on the host."""
     if s.world == "none":
         return None
+    if s.world == "sandbox":
+        from .sandbox_world import sandbox_world
+
+        return sandbox_world(s)
     problem = s.vm_problem() or s.harness_account_problem()
     if problem:
         raise ValueError(f"the model's machine cannot be reached as set out: {problem}")

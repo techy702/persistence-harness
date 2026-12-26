@@ -958,7 +958,8 @@ def _prepare(folder, began, machine_folder, say):
     s = life_settings(folder, for_start=True)
     check_guard_window(s.guard_window_words)
     vm = power.VmPaths.for_life(s)
-    if s.world not in ("none", "vm") or (s.world == "vm") != (vm is not None):
+    allowed = ("none", "vm") if sys.platform == "win32" else ("none", "vm", "sandbox")
+    if s.world not in allowed or (s.world == "vm") != (vm is not None):
         say("The settings of this run could not be checked.")
         return False
     if vm and (

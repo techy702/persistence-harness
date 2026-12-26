@@ -62,12 +62,16 @@ It ends early when {d2_wait_ends}.
 [vm] Your machine keeps running during a pause.
 
 [vm] # Your machine
-[vm] Your machine is a Linux virtual machine on that same computer, with a desktop, a shell and a web browser.
+[linux_vm] Your machine is a Linux virtual machine on that same computer, with a desktop, a shell and a web browser.
+[sandbox] Your machine is a confined workspace on this Mac, with a shell, a browser and a way to the web. It is not a virtual machine, and it has no desktop of its own.
 [vm_mailbox] You, the archive and the mailbox run outside it.
 [vm_no_mailbox] You and the archive run outside it.
 
-[vm] {d3_connection}: any public website, download or online service, through the proxy at {proxy_address}.
-[vm] The connection is TCP over IPv4 only, without port 25.
-[vm] The computer it runs on and the network around it cannot be reached.
+[linux_vm] {d3_connection}: any public website, download or online service, through the proxy at {proxy_address}.
+[linux_vm] The connection is TCP over IPv4 only, without port 25.
+[linux_vm] The computer it runs on and the network around it cannot be reached.
+[sandbox] {d3_connection}: any public website, download or online service, through the proxy at {proxy_address}.
+[sandbox] The connection is TCP over IPv4 only, without port 25.
+[sandbox] This Mac and the network around it cannot be reached.
 
 [not vm] This life has no machine and no internet access.

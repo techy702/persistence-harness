@@ -107,6 +107,10 @@ def _publish(staged: Path, target: Path) -> None:
             at_cwd, no_replace = -100, 1
             if rename(at_cwd, os.fsencode(staged), at_cwd, os.fsencode(target), no_replace):
                 raise OSError(ctypes.get_errno(), "Cannot publish the prepared run.")
+        elif sys.platform == "darwin":
+            if target.exists():
+                raise FileExistsError(target)
+            staged.rename(target)
         else:
             raise PreparationError("Atomic run preparation is unavailable on this system.")
     except FileExistsError:
